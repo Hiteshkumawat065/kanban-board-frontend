@@ -152,7 +152,6 @@ function submitRework() {
     <div
         v-if="card"
         class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 sm:p-8"
-        @click.self="emit('close')"
     >
         <div class="w-full max-w-2xl rounded-lg bg-white shadow-xl dark:bg-slate-800">
             <header class="flex items-start justify-between gap-3 border-b border-slate-200 p-4 dark:border-slate-700">
