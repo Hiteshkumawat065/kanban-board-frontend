@@ -1,0 +1,10 @@
+{
+    "compilerOptions": {
+        "baseUrl": ".",
+        "paths": {
+            "@/*": ["resources/js/*"],
+            "ziggy-js": ["C:/wamp64/www/kanban-board-backend/vendor/tightenco/ziggy"]
+        }
+    },
+    "exclude": ["node_modules"]
+}
