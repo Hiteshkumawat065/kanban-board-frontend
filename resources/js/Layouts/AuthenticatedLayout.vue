@@ -4,6 +4,7 @@ import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import { Link, usePage } from '@inertiajs/vue3';
+import { usePermissions } from '@/Composables/usePermissions';
 
 // =============================================================================
 //  Global app shell: fixed top bar + persistent left sidebar + main content.
@@ -74,12 +75,20 @@ function closeSidebar() {
 }
 
 // -----------------------------------------------------------------------------
+// RBAC: each nav entry can declare a `can` list of permission keys. An
+// entry is shown when the user has at least one of those permissions
+// (OR semantics). Entries without `can` are visible to everyone.
+// Super Admin auto-passes every check via the usePermissions helper.
+// -----------------------------------------------------------------------------
+const { can } = usePermissions();
+
+// -----------------------------------------------------------------------------
 // Sidebar nav items. Each entry pairs a Heroicons-style outline SVG `path`
 // with a route + an `active()` predicate used to highlight the current page.
 // `disabled` items render greyed-out (Teams / Analytics / Activity are
 // placeholders for screens that aren't built yet).
 // -----------------------------------------------------------------------------
-const navItems = computed(() => [
+const allNavItems = computed(() => [
     {
         key: 'dashboard',
         label: 'Dashboard',
@@ -93,7 +102,7 @@ const navItems = computed(() => [
         href: route('workspaces.index'),
         active: route().current('workspaces.*'),
         path: 'M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z',
-    }, 
+    },
     {
         key: 'analytics',
         label: 'Analytics',
@@ -109,7 +118,7 @@ const navItems = computed(() => [
         active: false,
         disabled: true,
         path: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
-    },  
+    },
     // Sits directly underneath Settings — it's a "configuration" surface
     // that admins manage rather than a per-user preference, so it lives
     // in the same neighbourhood without being a child of Settings.
@@ -119,6 +128,7 @@ const navItems = computed(() => [
         href: route('email-templates.index'),
         active: route().current('email-templates.*'),
         path: 'M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
+        can: ['email_templates.manage'],
     },
     {
         key: 'settings',
@@ -128,6 +138,48 @@ const navItems = computed(() => [
         path: 'M10.325 4.317a1.724 1.724 0 013.35 0 1.724 1.724 0 002.591 1.07 1.724 1.724 0 012.37 2.37 1.724 1.724 0 001.07 2.59 1.724 1.724 0 010 3.35 1.724 1.724 0 00-1.07 2.591 1.724 1.724 0 01-2.37 2.37 1.724 1.724 0 00-2.59 1.07 1.724 1.724 0 01-3.35 0 1.724 1.724 0 00-2.591-1.07 1.724 1.724 0 01-2.37-2.37 1.724 1.724 0 00-1.07-2.591 1.724 1.724 0 010-3.35 1.724 1.724 0 001.07-2.59 1.724 1.724 0 012.37-2.37 1.724 1.724 0 002.591-1.07zM15 12a3 3 0 11-6 0 3 3 0 016 0z',
     },
 ]);
+
+// Filter by permission (entries without `can` are always shown).
+const navItems = computed(() =>
+    allNavItems.value.filter((item) => !item.can || can(item.can)),
+);
+
+// -----------------------------------------------------------------------------
+// Admin section — only visible to users with at least one admin
+// permission. Each link is independently gated so an admin who only has
+// `users.manage` doesn't see Roles / Permissions, etc.
+// -----------------------------------------------------------------------------
+const allAdminItems = computed(() => [
+    {
+        key: 'admin.users',
+        label: 'Users',
+        href: route('admin.users.index'),
+        active: route().current('admin.users.*'),
+        path: 'M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-2a4 4 0 100-8 4 4 0 000 8zm6 0a4 4 0 100-8 4 4 0 000 8z',
+        can: ['users.manage'],
+    },
+    {
+        key: 'admin.roles',
+        label: 'Roles',
+        href: route('admin.roles.index'),
+        active: route().current('admin.roles.*'),
+        path: 'M12 11c1.657 0 3-1.343 3-3S13.657 5 12 5s-3 1.343-3 3 1.343 3 3 3zm0 2c-2.67 0-8 1.337-8 4v3h16v-3c0-2.663-5.33-4-8-4z',
+        can: ['roles.manage'],
+    },
+    {
+        key: 'admin.permissions',
+        label: 'Permissions',
+        href: route('admin.permissions.index'),
+        active: route().current('admin.permissions.*'),
+        path: 'M12 11c0-2 1.5-3 3-3s3 1 3 3v3H6v-3c0-2 1.5-3 3-3M12 3a9 9 0 110 18 9 9 0 010-18z',
+        can: ['permissions.manage'],
+    },
+]);
+
+const adminItems = computed(() =>
+    allAdminItems.value.filter((item) => can(item.can)),
+);
+const hasAdminSection = computed(() => adminItems.value.length > 0);
 
 // -----------------------------------------------------------------------------
 // Workspace switcher dropdown.
@@ -344,6 +396,36 @@ function onSearchSubmit() {
                     </span>
                 </template>
             </nav>
+
+            <!-- Admin section — rendered only when the user has at least
+                 one admin permission. Mirrors the regular nav styling so
+                 it feels native rather than bolted-on. -->
+            <div v-if="hasAdminSection" class="mt-6 px-3">
+                <div
+                    class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+                >
+                    Administration
+                </div>
+                <nav class="space-y-1">
+                    <Link
+                        v-for="item in adminItems"
+                        :key="item.key"
+                        :href="item.href"
+                        :class="[
+                            'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition',
+                            item.active
+                                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
+                                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white',
+                        ]"
+                        @click="closeSidebar"
+                    >
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" :d="item.path" />
+                        </svg>
+                        {{ item.label }}
+                    </Link>
+                </nav>
+            </div>
 
             <!-- Workspace shortcuts — quick access to each workspace from the sidebar. -->
             <div v-if="workspaces.length" class="mt-6 px-3">
