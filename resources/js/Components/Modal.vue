@@ -73,13 +73,20 @@ onUnmounted(() => {
 });
 
 const maxWidthClass = computed(() => {
-    return {
-        sm: 'sm:max-w-sm',
-        md: 'sm:max-w-md',
-        lg: 'sm:max-w-lg',
-        xl: 'sm:max-w-xl',
-        '2xl': 'sm:max-w-2xl',
-    }[props.maxWidth];
+    // NOTE: defaults to sm:max-w-2xl if an unknown value is passed so
+    // the modal never accidentally renders full-width (which is what
+    // happens when the lookup returns undefined).
+    return (
+        {
+            sm: 'sm:max-w-sm',
+            md: 'sm:max-w-md',
+            lg: 'sm:max-w-lg',
+            xl: 'sm:max-w-xl',
+            '2xl': 'sm:max-w-2xl',
+            '3xl': 'sm:max-w-3xl',
+            '4xl': 'sm:max-w-4xl',
+        }[props.maxWidth] ?? 'sm:max-w-2xl'
+    );
 });
 </script>
 
